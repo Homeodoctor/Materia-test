@@ -2,11 +2,6 @@
 let medicines = [];
 // Variable to store the scroll position of the medicine list before navigating to detail
 let lastScrollPosition = 0;
-// Pagination variables
-const MEDICINES_PER_PAGE = 20;
-let currentPage = 1;
-let currentFilteredMedicines = []; // To store the list currently being displayed/paginated (full list or search results)
-
 
 // Get DOM elements
 const appContainer = document.getElementById('app-container');
@@ -24,7 +19,6 @@ const exitAppButton = document.getElementById('exit-app-button');
 const exitModalOverlay = document.getElementById('exit-modal-overlay');
 const closeExitModalButton = document.getElementById('close-exit-modal');
 const main = document.querySelector('main'); // Get the main content area for scroll control
-const paginationControlsDiv = document.getElementById('pagination-controls'); // New: Pagination controls container
 
 // Detail page specific elements for new fields
 const detailTypeHeading = document.getElementById('detail-type-heading');
@@ -46,6 +40,12 @@ const privacyPolicyContentDiv = document.getElementById('privacy-policy-content'
 
 // Global state
 let currentLanguage = 'english'; // 'english' or 'urdu'
+
+// Pagination variables
+const MEDICINES_PER_PAGE = 20;
+let currentPage = 1;
+let currentFilteredMedicines = []; // To store the list currently being displayed/paginated (full list or search results)
+
 
 // Privacy Policy content (English and Urdu)
 const privacyPolicy = {
@@ -125,10 +125,10 @@ async function fetchMedicines() {
         }
 
         // Restore scroll position after initial rendering
-        requestAnimationFrame(() => {
+        setTimeout(() => { // Using setTimeout(0) for robustness on initial load
             main.scrollTop = lastScrollPosition;
             console.log('DEBUG: Initial scroll restored to:', main.scrollTop);
-        });
+        }, 0);
 
     } catch (error) {
         console.error('Could not fetch medicines:', error);
@@ -224,7 +224,54 @@ function renderPaginationControls(data) {
         paginationControlsDiv.style.display = 'flex'; // Ensure visible if multiple pages
     }
 
-    for (let i = 1; i <= totalPages; i++) {
+    // Render Previous button (optional)
+    if (currentPage > 1) {
+        const prevButton = document.createElement('button');
+        prevButton.textContent = 'Previous';
+        prevButton.classList.add('pagination-button');
+        prevButton.addEventListener('click', () => {
+            currentPage--;
+            renderMedicineList(data, currentPage);
+            renderPaginationControls(data);
+            setTimeout(() => { main.scrollTop = 0; }, 0); // Scroll to top of the list when changing pages
+        });
+        paginationControlsDiv.appendChild(prevButton);
+    }
+
+    // Render page number buttons
+    let startPage = Math.max(1, currentPage - 2);
+    let endPage = Math.min(totalPages, currentPage + 2);
+
+    // Adjust if too close to the start/end
+    if (endPage - startPage < 4) { // If less than 5 pages shown (e.g., total 5 pages, current 1, shows 1-5)
+        if (startPage === 1) {
+            endPage = Math.min(totalPages, startPage + 4);
+        } else if (endPage === totalPages) {
+            startPage = Math.max(1, endPage - 4);
+        }
+    }
+
+
+    if (startPage > 1) {
+        const firstPageButton = document.createElement('button');
+        firstPageButton.textContent = '1';
+        firstPageButton.classList.add('pagination-button');
+        firstPageButton.addEventListener('click', () => {
+            currentPage = 1;
+            renderMedicineList(data, currentPage);
+            renderPaginationControls(data);
+            setTimeout(() => { main.scrollTop = 0; }, 0);
+        });
+        paginationControlsDiv.appendChild(firstPageButton);
+        if (startPage > 2) {
+            const ellipsis = document.createElement('span');
+            ellipsis.textContent = '...';
+            ellipsis.classList.add('px-2', 'py-1'); // Tailwind classes for spacing
+            paginationControlsDiv.appendChild(ellipsis);
+        }
+    }
+
+    for (let i = startPage; i <= endPage; i++) {
         const pageButton = document.createElement('button');
         pageButton.textContent = i;
         pageButton.classList.add('pagination-button');
@@ -235,13 +282,45 @@ function renderPaginationControls(data) {
             currentPage = i;
             renderMedicineList(data, currentPage);
             renderPaginationControls(data); // Re-render controls to update active state
-            // Scroll to top of the list when changing pages
-            requestAnimationFrame(() => {
+            setTimeout(() => { // Scroll to top of the list when changing pages
                 main.scrollTop = 0;
                 console.log('DEBUG: Page button clicked, list scrolled to top. Current scrollTop:', main.scrollTop);
-            });
+            }, 0);
         });
         paginationControlsDiv.appendChild(pageButton);
+    }
+
+    if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+            const ellipsis = document.createElement('span');
+            ellipsis.textContent = '...';
+            ellipsis.classList.add('px-2', 'py-1'); // Tailwind classes for spacing
+            paginationControlsDiv.appendChild(ellipsis);
+        }
+        const lastPageButton = document.createElement('button');
+        lastPageButton.textContent = totalPages.toString();
+        lastPageButton.classList.add('pagination-button');
+        lastPageButton.addEventListener('click', () => {
+            currentPage = totalPages;
+            renderMedicineList(data, currentPage);
+            renderPaginationControls(data);
+            setTimeout(() => { main.scrollTop = 0; }, 0);
+        });
+        paginationControlsDiv.appendChild(lastPageButton);
+    }
+
+    // Render Next button (optional)
+    if (currentPage < totalPages) {
+        const nextButton = document.createElement('button');
+        nextButton.textContent = 'Next';
+        nextButton.classList.add('pagination-button');
+        nextButton.addEventListener('click', () => {
+            currentPage++;
+            renderMedicineList(data, currentPage);
+            renderPaginationControls(data);
+            setTimeout(() => { main.scrollTop = 0; }, 0); // Scroll to top of the list when changing pages
+        });
+        paginationControlsDiv.appendChild(nextButton);
     }
 }
 
@@ -251,10 +330,10 @@ function showMedicineDetail(medicine) {
     updateMedicineDetailContent(medicine);
     showPage('detail-page');
     // Scroll the main content area to the top when a detail page is shown
-    requestAnimationFrame(() => {
+    setTimeout(() => {
         main.scrollTop = 0;
         console.log('DEBUG: Detail page scroll set to 0. Current scrollTop:', main.scrollTop);
-    });
+    }, 0);
     languageToggle.onclick = () => toggleLanguage(medicine);
 }
 
@@ -325,9 +404,9 @@ function handleSearch() {
     console.log("DEBUG: Filtered medicines count:", currentFilteredMedicines.length);
     renderMedicineList(currentFilteredMedicines, currentPage);
     renderPaginationControls(currentFilteredMedicines); // Update pagination for filtered results
-    requestAnimationFrame(() => { // Scroll to top of list after search
+    setTimeout(() => { // Scroll to top of list after search
         main.scrollTop = 0;
-    });
+    }, 0);
 }
 
 // Function to show exit modal
@@ -370,13 +449,15 @@ menuLinks.forEach(link => {
 searchBar.addEventListener('keyup', handleSearch);
 backButton.addEventListener('click', () => {
     showPage('home-page');
-    // Restore scroll position for the home page list and page number when going back
-    requestAnimationFrame(() => {
-        requestAnimationFrame(() => { // Double requestAnimationFrame for robust scroll restoration
+    // Restore scroll position for the home page list when going back
+    setTimeout(() => {
+        if (lastScrollPosition > 0) {
             main.scrollTop = lastScrollPosition;
-            console.log('DEBUG: Home page scroll restored to:', main.scrollTop, 'Page:', currentPage);
-        });
-    });
+            console.log('DEBUG: Home page scroll restored to:', main.scrollTop);
+        } else {
+            console.log('DEBUG: Home page: lastScrollPosition was 0. Current scrollTop:', main.scrollTop);
+        }
+    }, 0); // Use setTimeout(0) for robustness
 });
 exitAppButton.addEventListener('click', showExitModal);
 closeExitModalButton.addEventListener('click', closeExitModal);
